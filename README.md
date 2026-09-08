@@ -61,21 +61,45 @@ Hazard coverage was exercised with dedicated test cases (`beq_hazard`, `bne_haza
 `jump_hazard`, `ex_forwarding`) and MIPS test programs in `mips/` (`fibonacci.s`, `simplebranch.s`,
 `proj2_bubblesort.s`, `lab3Seq.s`, among others).
 
-## Timing
+## Datapath
 
-| Variant | FMax | Clock constraint | Slack |
-|---|---:|---:|---:|
-| Software-scheduled | **58.04 MHz** | 20.00 ns | 2.77 ns |
-| Hardware-scheduled | Not recorded in the project report | — | — |
+![Pipeline datapath schematic](processor_diagram.png)
 
-The software-scheduled figure comes directly from the synthesis report (`Hardware/Proj2_report-2.pdf`,
-question 1.d). The hardware-scheduled variant's timing wasn't captured in the same document — if
-you re-run synthesis and get a number, it belongs here.
+Hand-drawn datapath schematic covering the register file, ALU, sign extension, and the pipeline
+registers/forwarding muxes between stages.
+
+## Timing and benchmark results
+
+![Performance comparison across single-cycle, software-scheduled, and hardware-scheduled designs](Processor_performance.png)
+
+| Design | Max clock | Benchmark | Instructions | Cycles | CPI |
+|---|---:|---|--:|--:|--:|
+| Software-scheduled | **58.04 MHz** | Base tests | 57 | 69 | 1.211 |
+| Software-scheduled | 58.04 MHz | Grendel (topological sort) | 5,519 | 5,780 | 1.047 |
+| Software-scheduled | 58.04 MHz | BubbleSort | 1,592 | 1,698 | 1.067 |
+| Hardware-scheduled | **53.27 MHz** | Base tests | 19 | 36 | 1.895 |
+| Hardware-scheduled | 53.27 MHz | Grendel (topological sort) | 3,658 | 4,386 | 1.199 |
+| Hardware-scheduled | 53.27 MHz | BubbleSort | 1,166 | 1,308 | 1.122 |
+
+The 58.04 MHz software-scheduled figure is cross-validated by two independent sources in this
+repo: the synthesis report (`Hardware/Proj2_report-2.pdf`, question 1.d: 58.04 MHz, 20.00 ns
+constraint, 2.77 ns slack) and the benchmark spreadsheet above. The 53.27 MHz hardware-scheduled
+figure only appears in the spreadsheet — the written report's question 2.f (asking for this exact
+number) was left unanswered in the PDF.
+
+Hardware-scheduled CPI is higher than software-scheduled on every benchmark here (e.g. 1.895 vs.
+1.211 on the base tests) despite running at a lower clock — the extra stall cycles the Hazard
+Detection Unit inserts cost more than the software-scheduled version's hand-placed NOPs save on
+these particular test programs. That's the opposite of what you'd want a hardware-scheduling
+scheme to buy you, and it's worth digging into *why* rather than treating hardware-scheduled as
+strictly better because it doesn't need manual NOP placement.
 
 ## Repository layout
 
 ```
 Pipeline_Processor-Software-Hardware-Scheduled-5-Stage/
+├── processor_diagram.png       Hand-drawn datapath schematic
+├── Processor_performance.png   Benchmark spreadsheet: cycles/CPI/FMax across all three designs
 ├── Hardware/                   Hardware-scheduled variant
 │   ├── src/
 │   │   ├── TopLevel/           MIPS_Processor.vhd (top-level entity), mem.vhd
@@ -108,10 +132,13 @@ was run.
 
 ## Limitations & next steps
 
-- Hardware-scheduled variant's maximum frequency and critical path weren't captured in the
-  project report — only the software-scheduled numbers are documented.
+- Hardware-scheduled CPI is consistently worse than software-scheduled on the three benchmarks
+  measured here — worth root-causing (stall frequency, forwarding coverage gaps) rather than
+  leaving as an unexplained result.
 - No automated regression flow (`.do` script or CI) runs the `mips/` test programs against both
-  variants — verification was done manually per the report.
+  variants — verification was done manually per the report and the benchmark spreadsheet.
+- The critical path (which components it runs through) isn't documented for either variant, only
+  the resulting FMax numbers.
 - The two variants are separate directory trees rather than a single parameterized design; a
   shared component library between `Hardware/` and `Software/` would remove the duplication.
 
